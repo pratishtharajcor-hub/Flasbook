@@ -148,3 +148,14 @@ Make sure PostgreSQL is running and your database tables and sample data have be
 The objective of FlashBook is to understand and implement a practical full-stack application while exploring REST API development, relational database management, authentication, transaction handling, and concurrency control.
 
 **Note:** FlashBook is an educational project. Payment processing and production-grade queue management are not currently implemented.
+
+## Application Screenshots
+
+### 1. Home Page
+![FlashBook Home Page](screenshots/homepage.png)
+
+### 2. Seat Selection
+![FlashBook Seat Selection](screenshots/seat-selection.png)
+
+### 3. My Bookings
+![FlashBook My Bookings](screenshots/my-bookings.png)
