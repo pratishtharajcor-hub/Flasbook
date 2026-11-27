@@ -710,3 +710,26 @@
 .bookings-back-btn {
   margin-top: 45px !important;
 }
+
+.cancel-booking-btn {
+  margin-top: 12px;
+  padding: 10px 20px;
+  background-color: #dc3545;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.cancel-booking-btn:hover {
+  background-color: #b02a37;
+}
+
+.cancel-booking-btn:disabled {
+  background-color: #777;
+  cursor: not-allowed;
+}
+

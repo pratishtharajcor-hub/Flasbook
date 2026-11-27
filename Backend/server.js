@@ -491,6 +491,108 @@ app.get("/api/bookings/my", authenticateToken, async (req, res) => {
     }
 });
 
+// CANCEL A BOOKING
+app.patch("/api/bookings/:bookingId/cancel", authenticateToken, async (req, res) => {
+    const client = await pool.connect();
+
+    try {
+        const { bookingId } = req.params;
+        const user_id = req.user.user_id;
+
+        await client.query("BEGIN");
+
+        // Lock and verify booking ownership
+        const bookingResult = await client.query(
+            `SELECT
+                b.booking_id,
+                b.booking_status,
+                sh.starts_at
+             FROM bookings b
+             JOIN booking_seats bs
+                ON b.booking_id = bs.booking_id
+             JOIN show_seats ss
+                ON bs.show_seat_id = ss.show_seat_id
+             JOIN shows sh
+                ON ss.show_id = sh.show_id
+             WHERE b.booking_id = $1
+               AND b.user_id = $2
+             FOR UPDATE OF b`,
+            [bookingId, user_id]
+        );
+
+        if (bookingResult.rows.length === 0) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({
+                error: "Booking not found."
+            });
+        }
+
+        const booking = bookingResult.rows[0];
+
+        if (booking.booking_status !== "CONFIRMED") {
+            await client.query("ROLLBACK");
+            return res.status(400).json({
+                error: "Only confirmed bookings can be cancelled."
+            });
+        }
+
+        if (new Date(booking.starts_at) <= new Date()) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({
+                error: "Bookings cannot be cancelled after the show starts."
+            });
+        }
+
+        // Lock all seats belonging to this booking
+        const seatResult = await client.query(
+            `SELECT ss.show_seat_id
+             FROM booking_seats bs
+             JOIN show_seats ss
+                ON bs.show_seat_id = ss.show_seat_id
+             WHERE bs.booking_id = $1
+             ORDER BY ss.show_seat_id
+             FOR UPDATE OF ss`,
+            [bookingId]
+        );
+
+        // Update booking status
+        await client.query(
+            `UPDATE bookings
+             SET booking_status = 'CANCELLED'
+             WHERE booking_id = $1`,
+            [bookingId]
+        );
+
+        // Release all seats
+        await client.query(
+            `UPDATE show_seats
+             SET status = 'AVAILABLE',
+                 held_by_user_id = NULL,
+                 booked_at = NULL
+             WHERE show_seat_id = ANY($1::bigint[])`,
+            [seatResult.rows.map(seat => seat.show_seat_id)]
+        );
+
+        await client.query("COMMIT");
+
+        res.json({
+            message: "Booking cancelled successfully."
+        });
+
+    } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+
+        console.error("Cancellation API error:", error.message);
+
+        res.status(500).json({
+            error: "Unable to cancel booking. Please try again."
+        });
+
+    } finally {
+        client.release();
+    }
+});
+
 // Start server LAST
 const PORT = 5000;
 

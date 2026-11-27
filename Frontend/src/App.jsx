@@ -11,6 +11,8 @@ function App() {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authMessage, setAuthMessage] = useState('');
+  const [cancellingBookingId, setCancellingBookingId] = useState(null);
+const [cancellationMessage, setCancellationMessage] = useState('');
   // My Bookings states
 const [activePage, setActivePage] = useState('home');
 const [myBookings, setMyBookings] = useState([]);
@@ -408,6 +410,62 @@ body: JSON.stringify({
     }
   };
 
+const handleCancelBooking = async (bookingId) => {
+  const confirmed = window.confirm(
+    "Are you sure you want to cancel this booking?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setCancellingBookingId(bookingId);
+    setCancellationMessage('');
+
+    const token = sessionStorage.getItem('flashbookToken');
+
+    const response = await fetch(
+      `http://localhost:5000/api/bookings/${bookingId}/cancel`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Unable to cancel booking.');
+    }
+
+    setCancellationMessage(data.message);
+
+    // Refresh the bookings list
+    const bookingsResponse = await fetch(
+      'http://localhost:5000/api/bookings/my',
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    const bookingsData = await bookingsResponse.json();
+
+    if (!bookingsResponse.ok) {
+      throw new Error(bookingsData.error || 'Unable to refresh bookings.');
+    }
+
+    setMyBookings(bookingsData);
+
+  } catch (error) {
+    setCancellationMessage(error.message);
+  } finally {
+    setCancellingBookingId(null);
+  }
+};
+
   // Calculate total price
   const totalPrice =
     selectedSeats.length * Number(selectedShow?.ticket_price || 0);
@@ -645,6 +703,7 @@ body: JSON.stringify({
 {activePage === 'bookings' && (
   <section className="categories">
     <h2>My Bookings</h2>
+    {cancellationMessage && <p>{cancellationMessage}</p>}
     <p>View your ticket booking history.</p>
 
     {bookingsLoading && <p>Loading your bookings...</p>}
@@ -667,6 +726,20 @@ body: JSON.stringify({
           <p>Booking Reference: {booking.booking_reference}</p>
           <p>Total Amount: ₹{Number(booking.total_amount).toFixed(2)}</p>
           <p>Status: {booking.booking_status}</p>
+
+{booking.booking_status === 'CONFIRMED' &&
+  new Date(booking.starts_at) > new Date() && (
+    <button
+      className="cancel-booking-btn"
+      onClick={() => handleCancelBooking(booking.booking_id)}
+      disabled={cancellingBookingId === booking.booking_id}
+    >
+      {cancellingBookingId === booking.booking_id
+        ? 'Cancelling...'
+        : 'Cancel Booking'}
+    </button>
+  )}
+
         </div>
       ))}
     </div>
